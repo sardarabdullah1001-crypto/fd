@@ -1,0 +1,405 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useState, useEffect } from 'react';
+import { ShoppingBag, ArrowRight, HelpCircle, Phone, Clock, FileText, Check, Award, Flame, Calendar as CalendarIcon, Heart, Send } from 'lucide-react';
+import { Navbar } from './components/Navbar';
+import { Hero } from './components/Hero';
+import { ProductCard } from './components/ProductCard';
+import { CartDrawer } from './components/CartDrawer';
+import { Tracking } from './components/Tracking';
+import { Reviews } from './components/Reviews';
+import { Footer } from './components/Footer';
+import { PRODUCTS, IMAGES } from './data';
+import { Product, CartItem, Order } from './types';
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<string>('home');
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    const saved = localStorage.getItem('goldilocks_cart');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
+  const [lastPlacedOrder, setLastPlacedOrder] = useState<Order | null>(() => {
+    const saved = localStorage.getItem('goldilocks_last_order');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
+
+  // Sync cart to local storage
+  useEffect(() => {
+    localStorage.setItem('goldilocks_cart', JSON.stringify(cart));
+  }, [cart]);
+
+  // Handler to add items to cart
+  const handleAddToCart = (product: Product, quantity: number) => {
+    setCart(prev => {
+      const existing = prev.find(item => item.product.id === product.id);
+      if (existing) {
+        return prev.map(item =>
+          item.product.id === product.id
+            ? { ...item, quantity: item.quantity + quantity }
+            : item
+        );
+      }
+      return [...prev, { product, quantity }];
+    });
+  };
+
+  // Handler to update quantity inside the cart
+  const handleUpdateQuantity = (productId: string, quantity: number) => {
+    if (quantity <= 0) {
+      handleRemoveItem(productId);
+      return;
+    }
+    setCart(prev =>
+      prev.map(item =>
+        item.product.id === productId ? { ...item, quantity } : item
+      )
+    );
+  };
+
+  // Handler to remove item
+  const handleRemoveItem = (productId: string) => {
+    setCart(prev => prev.filter(item => item.product.id !== productId));
+  };
+
+  // Handler to clear cart
+  const handleClearCart = () => {
+    setCart([]);
+  };
+
+  // Handler on successful checkout
+  const handleOrderSuccess = (order: Order) => {
+    setLastPlacedOrder(order);
+    localStorage.setItem('goldilocks_last_order', JSON.stringify(order));
+    setShowSuccessModal(true);
+    setIsCartOpen(false);
+  };
+
+  // Filter state for the Menu tab
+  const [menuFilter, setMenuFilter] = useState<'all' | 'brownies' | 'cookies'>('all');
+  const [menuSearch, setMenuSearch] = useState<string>('');
+
+  const filteredProducts = PRODUCTS.filter(p => {
+    const matchesCategory = menuFilter === 'all' || p.category === menuFilter;
+    const matchesSearch = p.name.toLowerCase().includes(menuSearch.toLowerCase()) ||
+                          p.description.toLowerCase().includes(menuSearch.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
+
+  const cartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  // Spotlight items for home page
+  const spotlightItems = PRODUCTS.filter(p => 
+    p.id === 'b5' || p.id === 'c7' || p.id === 'b1'
+  );
+
+  return (
+    <div className="min-h-screen flex flex-col justify-between bg-brand-cream selection:bg-brand-peach selection:text-brand-brown">
+      
+      {/* Sticky Premium Navbar */}
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        cartItemsCount={cartItemsCount}
+        onCartOpen={() => setIsCartOpen(true)}
+      />
+
+      {/* Main Page Layout Wrapper */}
+      <main className="flex-grow pb-16 md:pb-0">
+        
+        {/* TAB 1: EXPLORE HOME PAGE */}
+        {activeTab === 'home' && (
+          <div className="space-y-16 animate-fadeIn">
+            {/* Hero Section */}
+            <Hero
+              onExploreMenu={() => setActiveTab('menu')}
+              onPreOrderSelect={() => {
+                setIsCartOpen(true);
+                // Programmatically trigger stepping to scheduler if cart has items
+                const cartBtn = document.getElementById('shopping-cart-btn');
+                if (cartBtn) cartBtn.click();
+              }}
+            />
+
+            {/* Our Microbakery Philosophy / Story Block */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+                <div className="p-1 border border-brand-peach/30 rounded-3xl overflow-hidden bg-white shadow-md">
+                  <img
+                    src={IMAGES.brownie}
+                    alt="Baking premium brownies"
+                    className="w-full object-cover aspect-[4/3] rounded-2xl"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div className="space-y-5">
+                  <span className="text-xs font-bold uppercase tracking-widest text-brand-gold">Our Sacred Process</span>
+                  <h2 className="font-serif text-3xl font-bold text-brand-brown">
+                    The 48-Hour Freshness Mandate
+                  </h2>
+                  <p className="text-xs sm:text-sm text-brand-lightbrown leading-relaxed">
+                    At Goldilocks, we don't believe in stale display cases or pre-packaged shelves. Every chocolate chip is hand-folded, every brownie slab is custom-swirled, and every batch of cookie dough is chilled for 24 hours to maximize flavor concentration before heading into our ovens.
+                  </p>
+                  <p className="text-xs sm:text-sm text-brand-lightbrown leading-relaxed">
+                    This is why our system strictly enforces pre-orders <strong>2 days after today's date</strong>. It gives our artisans the precise buffer required to procure premium local dairy, roast select nuts, and prepare your order fresh on the morning of dispatch.
+                  </p>
+                  <div className="pt-3">
+                    <button
+                      onClick={() => setActiveTab('menu')}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-brown hover:text-brand-gold transition-colors cursor-pointer group"
+                    >
+                      Explore Our Formulations 
+                      <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Chef's Spotlight Section */}
+            <section className="bg-white py-14 border-y border-brand-peach/20">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="text-center space-y-2.5 mb-10">
+                  <span className="text-xs font-bold uppercase tracking-widest text-brand-gold">Curated Masterpieces</span>
+                  <h2 className="font-serif text-3xl font-bold text-brand-brown">The Patron's Favorites</h2>
+                  <p className="text-xs sm:text-sm text-brand-lightbrown max-w-lg mx-auto">
+                    The highest rated, most indulged recipes in our catalog. Experience decadent layers and molten fillings.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 max-w-5xl mx-auto">
+                  {spotlightItems.map(p => (
+                    <ProductCard
+                      key={p.id}
+                      product={p}
+                      onAddToCart={handleAddToCart}
+                    />
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Brand Trust Icons Grid */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center space-y-8">
+              <h3 className="font-serif text-xl font-bold text-brand-brown">
+                Baked in Pakistan with Pure Integrity
+              </h3>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto">
+                <div className="bg-brand-cream/30 p-4 border border-brand-peach/15 rounded-2xl flex flex-col items-center">
+                  <span className="text-2xl mb-1">🍫</span>
+                  <span className="text-xs font-bold text-brand-brown">Real Chocolate</span>
+                  <span className="text-[10px] text-brand-lightbrown mt-0.5">No compound substitute</span>
+                </div>
+                <div className="bg-brand-cream/30 p-4 border border-brand-peach/15 rounded-2xl flex flex-col items-center">
+                  <span className="text-2xl mb-1">🧈</span>
+                  <span className="text-xs font-bold text-brand-brown">100% Real Butter</span>
+                  <span className="text-[10px] text-brand-lightbrown mt-0.5">Creamy, rich crumb</span>
+                </div>
+                <div className="bg-brand-cream/30 p-4 border border-brand-peach/15 rounded-2xl flex flex-col items-center">
+                  <span className="text-2xl mb-1">🥚</span>
+                  <span className="text-xs font-bold text-brand-brown">Fresh Organic Eggs</span>
+                  <span className="text-[10px] text-brand-lightbrown mt-0.5">Direct farm-sourced</span>
+                </div>
+                <div className="bg-brand-cream/30 p-4 border border-brand-peach/15 rounded-2xl flex flex-col items-center">
+                  <span className="text-2xl mb-1">🚫</span>
+                  <span className="text-xs font-bold text-brand-brown">Zero Preservatives</span>
+                  <span className="text-[10px] text-brand-lightbrown mt-0.5">As natural as it gets</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* TAB 2: PRODUCT MENU & STORE */}
+        {activeTab === 'menu' && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-fadeIn">
+            {/* Menu Intro */}
+            <div className="text-center space-y-2 max-w-xl mx-auto">
+              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-brand-brown">
+                Our Formulation Catalog
+              </h1>
+              <p className="text-xs sm:text-sm text-brand-lightbrown">
+                Browse our premium selection of dense, fudgy brownies and thick, soft-centered cookies. Prices are listed in PKR (Rs.). Click to add to your custom dispatch box.
+              </p>
+            </div>
+
+            {/* Catalog Filter Controls */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-3 rounded-2xl border border-brand-peach/20 max-w-3xl mx-auto">
+              <div className="flex bg-brand-cream/60 p-1 rounded-xl w-full sm:w-auto shrink-0">
+                <button
+                  onClick={() => setMenuFilter('all')}
+                  className={`flex-grow sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer
+                    ${menuFilter === 'all' ? 'bg-brand-brown text-white shadow-sm' : 'text-brand-brown/75 hover:bg-brand-peach/10'}`}
+                >
+                  All Items
+                </button>
+                <button
+                  onClick={() => setMenuFilter('brownies')}
+                  className={`flex-grow sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer
+                    ${menuFilter === 'brownies' ? 'bg-brand-brown text-white shadow-sm' : 'text-brand-brown/75 hover:bg-brand-peach/10'}`}
+                >
+                  Brownies
+                </button>
+                <button
+                  onClick={() => setMenuFilter('cookies')}
+                  className={`flex-grow sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer
+                    ${menuFilter === 'cookies' ? 'bg-brand-brown text-white shadow-sm' : 'text-brand-brown/75 hover:bg-brand-peach/10'}`}
+                >
+                  Cookies
+                </button>
+              </div>
+
+              {/* Search Bar */}
+              <input
+                type="text"
+                placeholder="Search catalog... (e.g. Nutella, Oreo, Pistachio)"
+                value={menuSearch}
+                onChange={e => setMenuSearch(e.target.value)}
+                className="w-full sm:max-w-xs bg-brand-cream/40 border border-brand-peach/25 p-2.5 rounded-xl text-xs text-brand-brown focus:outline-none focus:border-brand-gold transition-colors placeholder:text-brand-lightbrown/50 font-medium"
+              />
+            </div>
+
+            {/* Product Grid */}
+            {filteredProducts.length === 0 ? (
+              <div className="text-center py-16 space-y-2">
+                <p className="text-sm font-semibold text-brand-brown">No products matched your search.</p>
+                <p className="text-xs text-brand-lightbrown">Try typing "Fudge" or "Cheesecake" to discover our master recipes!</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 sm:gap-8">
+                {filteredProducts.map(p => (
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    onAddToCart={handleAddToCart}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: CUSTOMER REVIEWS */}
+        {activeTab === 'reviews' && <Reviews />}
+
+        {/* TAB 4: LIVE OVEN PROGRESS TRACKING */}
+        {activeTab === 'track' && <Tracking lastPlacedOrder={lastPlacedOrder} />}
+
+      </main>
+
+      {/* Cart Slider Drawer Component */}
+      <CartDrawer
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        cartItems={cart}
+        onUpdateQuantity={handleUpdateQuantity}
+        onRemoveItem={handleRemoveItem}
+        onClearCart={handleClearCart}
+        onOrderSuccess={handleOrderSuccess}
+      />
+
+      {/* Order Success Modal Receipt */}
+      {showSuccessModal && lastPlacedOrder && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-brand-brown/50 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl border border-brand-peach/30 shadow-2xl p-6 md:p-8 max-w-lg w-full text-center space-y-6 relative overflow-hidden animate-fadeIn">
+            
+            {/* Top Confetti & Spark decoration */}
+            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-brand-gold via-brand-peach to-brand-brown" />
+            
+            <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto shadow-md">
+              <Check size={28} strokeWidth={3} />
+            </div>
+
+            <div className="space-y-1">
+              <h2 className="font-serif text-2xl font-black text-brand-brown">Pre-Order Dispatched to Bakers!</h2>
+              <p className="text-xs text-brand-lightbrown">
+                Thank you for choosing Goldilocks. Your order has been registered in our schedule.
+              </p>
+            </div>
+
+            {/* Custom Receipt Box */}
+            <div className="bg-brand-cream/35 border border-brand-peach/20 rounded-2xl p-5 text-left text-xs space-y-3.5 shadow-2xs font-mono">
+              <div className="flex justify-between items-center border-b border-brand-peach/15 pb-2">
+                <span className="text-brand-lightbrown">Order Number</span>
+                <span className="font-bold text-brand-brown">{lastPlacedOrder.id}</span>
+              </div>
+              
+              <div className="space-y-1">
+                <span className="text-[10px] text-brand-lightbrown block font-sans font-bold uppercase tracking-wider">Scheduled Fulfillment</span>
+                <div className="font-sans text-brand-brown font-bold flex items-center gap-1.5 bg-brand-peach/20 p-2 rounded-xl mt-1">
+                  <CalendarIcon size={14} className="text-brand-gold" />
+                  <span>
+                    {new Date(lastPlacedOrder.preOrderDate).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                  </span>
+                  <span className="text-brand-lightbrown">at</span>
+                  <span className="text-brand-gold font-extrabold">{lastPlacedOrder.timeSlot}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-[10px] text-brand-lightbrown block font-sans font-bold uppercase tracking-wider">Patron</span>
+                <p className="text-brand-brown font-sans font-bold">{lastPlacedOrder.customerName} ({lastPlacedOrder.phone})</p>
+              </div>
+
+              {lastPlacedOrder.address && (
+                <div className="space-y-1">
+                  <span className="text-[10px] text-brand-lightbrown block font-sans font-bold uppercase tracking-wider">Delivery Destination</span>
+                  <p className="text-brand-brown font-sans leading-relaxed">{lastPlacedOrder.address}</p>
+                </div>
+              )}
+
+              <div className="border-t border-brand-peach/15 pt-2 space-y-1 bg-white/40 p-2.5 rounded-xl">
+                {lastPlacedOrder.items.map(item => (
+                  <div key={item.product.id} className="flex justify-between text-brand-brown font-sans">
+                    <span>{item.quantity}x {item.product.name}</span>
+                    <span>Rs. {item.product.price * item.quantity}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between text-brand-lightbrown pt-1 font-sans text-[11px]">
+                  <span>Fulfillment:</span>
+                  <span>{lastPlacedOrder.deliveryFee > 0 ? `Rs. ${lastPlacedOrder.deliveryFee}` : 'FREE PICKUP'}</span>
+                </div>
+                <div className="flex justify-between font-bold text-brand-brown pt-1 border-t border-brand-peach/10 font-sans mt-1">
+                  <span>Grand Total:</span>
+                  <span className="text-brand-gold font-extrabold">Rs. {lastPlacedOrder.total}</span>
+                </div>
+              </div>
+            </div>
+
+            {lastPlacedOrder.paymentMethod === 'bank_transfer' && (
+              <div className="bg-amber-50 rounded-xl p-3 border border-amber-200/40 text-left text-[10px] text-amber-900 leading-relaxed font-sans">
+                ⚠️ <strong>Payment via Bank Transfer Selected:</strong> Please wire the amount (Rs. {lastPlacedOrder.total}) to <strong>HBL 5012-79013456-03</strong> and WhatsApp your confirmation screenshot to <strong>+92 300 1234567</strong> so our chefs can begin preparing.
+              </div>
+            )}
+
+            {/* Action CTAs */}
+            <div className="flex gap-2.5">
+              <button
+                onClick={() => {
+                  setShowSuccessModal(false);
+                  setActiveTab('track');
+                }}
+                className="flex-grow py-3 rounded-xl bg-brand-brown hover:bg-brand-brown/95 text-white text-xs font-bold uppercase tracking-wider cursor-pointer shadow-md transition-all"
+              >
+                Track Baking Progress
+              </button>
+              <button
+                onClick={() => setShowSuccessModal(false)}
+                className="py-3 px-5 rounded-xl border border-brand-peach/30 text-brand-brown text-xs font-bold uppercase tracking-wider hover:bg-brand-cream/50 cursor-pointer transition-all"
+              >
+                Close Receipt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Footer Section */}
+      <Footer setActiveTab={setActiveTab} />
+    </div>
+  );
+}
